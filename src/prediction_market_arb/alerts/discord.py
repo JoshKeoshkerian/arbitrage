@@ -23,9 +23,13 @@ class DiscordAlertSink(AlertSink):
         right = opportunity.candidate.market_b
         yes_market = left if left.platform == opportunity.buy_yes_on_platform else right
         no_market = left if left.platform == opportunity.buy_no_on_platform else right
+        
+        yes_bet = opportunity.max_size_estimate * opportunity.breakdown.yes_leg_cost
+        no_bet = opportunity.max_size_estimate * opportunity.breakdown.no_leg_cost
+
         text = (
-            f"Arb opportunity: {opportunity.buy_yes_on_platform} YES "
-            f"vs {opportunity.buy_no_on_platform} NO\n"
+            f"Arb opportunity: {opportunity.buy_yes_on_platform} YES (${yes_bet:.2f}) "
+            f"vs {opportunity.buy_no_on_platform} NO (${no_bet:.2f})\n"
             f"Titles: {left.title} | {right.title}\n"
             f"IDs: A {left.market_id} | B {right.market_id}\n"
             f"YES leg link: {market_link(yes_market)}\n"
@@ -33,7 +37,7 @@ class DiscordAlertSink(AlertSink):
             f"Pair links: A {market_link(left)} | B {market_link(right)}\n"
             f"Confidence: {opportunity.candidate.explanation.score:.2f} | "
             f"Net edge: {opportunity.breakdown.net_edge_percentage:.2%} | "
-            f"Max size: {opportunity.max_size_estimate:.2f}\n"
+            f"Max size: {opportunity.max_size_estimate:.2f} contracts\n"
             f"Warnings: {', '.join(opportunity.warnings) if opportunity.warnings else 'none'}"
         )
         try:

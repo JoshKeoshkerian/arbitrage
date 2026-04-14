@@ -143,7 +143,7 @@ class ScannerService:
             all_markets = [m for markets in source_markets.values() for m in markets]
             persist_markets(self.repo, all_markets)
 
-            candidates = self._build_candidates(source_markets, persist=True)
+            candidates = self._build_candidates(source_markets, persist=False)
             confidence_threshold = (
                 self.settings.strict_match_confidence_threshold
                 if self.settings.strict_mode
@@ -247,7 +247,7 @@ class ScannerService:
     def _scan_opportunities(
         self, source_markets: dict[str, list[NormalizedMarket]]
     ) -> list[ArbitrageOpportunity]:
-        candidates = self._build_candidates(source_markets, persist=True)
+        candidates = self._build_candidates(source_markets, persist=False)
         self._log_top_candidates(candidates, label="raw-candidates")
 
         filtered, diagnostics = filter_candidates_with_diagnostics(
