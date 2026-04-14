@@ -72,6 +72,28 @@ def test_evaluate_complement_arb_detects_opportunity() -> None:
     assert any(o.breakdown.net_unit_profit > 0 for o in opps)
 
 
+def test_evaluate_complement_arb_respects_min_net_unit_profit() -> None:
+    left = _market("polymarket", "a", yes_ask=0.49, no_ask=0.56)
+    right = _market("kalshi", "b", yes_ask=0.48, no_ask=0.49)
+    candidate = MatchCandidate(
+        market_a=left,
+        market_b=right,
+        explanation=MatchExplanation(score=0.95, signals={}, warnings=[]),
+        manual_review_recommended=False,
+    )
+
+    loose = evaluate_complement_arb(candidate, slippage_bps=0, min_net_edge=0.0, min_net_unit_profit=0.0)
+    strict = evaluate_complement_arb(
+        candidate,
+        slippage_bps=0,
+        min_net_edge=0.0,
+        min_net_unit_profit=0.03,
+    )
+
+    assert loose
+    assert strict == []
+
+
 def test_paper_trader_uses_selected_legs() -> None:
     left = _market("polymarket", "a", yes_ask=0.42, no_ask=0.62)
     right = _market("kalshi", "b", yes_ask=0.48, no_ask=0.50)

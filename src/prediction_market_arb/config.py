@@ -29,6 +29,7 @@ class Settings(BaseSettings):
         default=0.65, alias="SPECULATIVE_CONFIDENCE_FLOOR", ge=0.0, le=1.0
     )
     min_net_edge: float = Field(default=0.01, alias="MIN_NET_EDGE", ge=0.0)
+    min_net_unit_profit: float = Field(default=0.0, alias="MIN_NET_UNIT_PROFIT", ge=0.0)
     slippage_bps: int = Field(default=10, alias="SLIPPAGE_BPS", ge=0)
     default_fee_bps: int = Field(default=20, alias="DEFAULT_FEE_BPS", ge=0)
     discord_webhook_url: HttpUrl | None = Field(default=None, alias="DISCORD_WEBHOOK_URL")

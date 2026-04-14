@@ -148,6 +148,10 @@ def scan(
         float | None,
         typer.Option(help="Override minimum net edge threshold.", min=0.0),
     ] = None,
+    min_net_unit_profit: Annotated[
+        float | None,
+        typer.Option(help="Override minimum absolute net locked profit per unit.", min=0.0),
+    ] = None,
     match_threshold: Annotated[
         float | None,
         typer.Option(help="Override match confidence threshold.", min=0.0, max=1.0),
@@ -159,6 +163,8 @@ def scan(
     configure_logging(settings.log_level)
     if min_net_edge is not None:
         settings.min_net_edge = min_net_edge
+    if min_net_unit_profit is not None:
+        settings.min_net_unit_profit = min_net_unit_profit
     if match_threshold is not None:
         settings.match_confidence_threshold = match_threshold
 
@@ -195,6 +201,10 @@ def scan_dual(
         float | None,
         typer.Option(help="Lower bound for speculative feed confidence.", min=0.0, max=1.0),
     ] = None,
+    min_net_unit_profit: Annotated[
+        float | None,
+        typer.Option(help="Override minimum absolute net locked profit per unit.", min=0.0),
+    ] = None,
     send_speculative_alerts: bool = typer.Option(
         False,
         "--send-speculative-alerts",
@@ -211,6 +221,8 @@ def scan_dual(
         if speculative_confidence_floor is not None
         else settings.speculative_confidence_floor
     )
+    if min_net_unit_profit is not None:
+        settings.min_net_unit_profit = min_net_unit_profit
 
     if paper_trade and not settings.paper_trading_enabled and not use_demo_data:
         raise typer.Exit(code=2)
@@ -297,9 +309,15 @@ def near_misses(
             typer.echo(
                 f"#{idx} {row.buy_yes_on_platform}/{row.buy_no_on_platform} "
                 f"edge={row.breakdown.net_edge_percentage:.2%} "
+                f"unit_profit={row.breakdown.net_unit_profit:.4f} "
                 f"threshold_gap={gap:.2%} size={row.max_size_estimate:.2f} "
                 f"score={row.candidate.explanation.score:.2f}"
             )
+        typer.echo(
+            f"Note: edge is ROI on cost basis; current thresholds are "
+            f"MIN_NET_EDGE={settings.min_net_edge:.2%}, "
+            f"MIN_NET_UNIT_PROFIT={settings.min_net_unit_profit:.4f}"
+        )
     finally:
         session.close()
 
@@ -338,6 +356,79 @@ def diagnostics(
                 f"{row.market_a.platform}:{row.market_a.market_id} <> "
                 f"{row.market_b.platform}:{row.market_b.market_id}"
             )
+    finally:
+        session.close()
+
+
+@app.command("raw-assessments")
+def raw_assessments(
+    limit: int = typer.Option(10, min=1, help="Rows to list."),
+    min_score: Annotated[
+        float,
+        typer.Option(help="Minimum match score to include.", min=0.0, max=1.0),
+    ] = 0.5,
+    use_demo_data: bool = typer.Option(
+        False,
+        "--use-demo-data",
+        help="Use deterministic demo data.",
+    ),
+) -> None:
+    """Show top pre-threshold opportunity assessments for profitability debugging."""
+
+    settings = get_settings()
+    session, repo = _session_and_repo(settings)
+    try:
+        scanner = ScannerService(
+            settings,
+            _adapters(settings, use_demo_data),
+            repo,
+            _alert_sinks(settings),
+        )
+        rows = scanner.find_top_raw_assessments(limit=limit, min_score=min_score)
+        if not rows:
+            typer.echo("No assessed opportunities found.")
+            return
+        for idx, row in enumerate(rows, start=1):
+            typer.echo(
+                f"#{idx} edge={row.breakdown.net_edge_percentage:.2%} "
+                f"unit_profit={row.breakdown.net_unit_profit:.4f} "
+                f"gross_edge={row.breakdown.gross_edge:.4f} fees={row.breakdown.total_fees:.4f} "
+                f"size={row.max_size_estimate:.2f} score={row.candidate.explanation.score:.2f} "
+                f"{row.buy_yes_on_platform}/{row.buy_no_on_platform}"
+            )
+    finally:
+        session.close()
+
+
+@app.command("match-funnel")
+def match_funnel(
+    threshold: Annotated[
+        float | None,
+        typer.Option(help="Optional confidence threshold override.", min=0.0, max=1.0),
+    ] = None,
+    use_demo_data: bool = typer.Option(
+        False,
+        "--use-demo-data",
+        help="Use deterministic demo data.",
+    ),
+) -> None:
+    """Show candidate rejection counts for low-score vs implausible gates."""
+
+    settings = get_settings()
+    session, repo = _session_and_repo(settings)
+    try:
+        scanner = ScannerService(
+            settings,
+            _adapters(settings, use_demo_data),
+            repo,
+            _alert_sinks(settings),
+        )
+        summary = scanner.summarize_candidate_funnel(threshold=threshold)
+        typer.echo(f"raw_candidates={summary['raw_candidates']}")
+        typer.echo(f"score_passed={summary['score_passed']}")
+        typer.echo(f"plausible_passed={summary['plausible_passed']}")
+        typer.echo(f"rejected_low_score={summary['rejected_low_score']}")
+        typer.echo(f"rejected_implausible={summary['rejected_implausible']}")
     finally:
         session.close()
 

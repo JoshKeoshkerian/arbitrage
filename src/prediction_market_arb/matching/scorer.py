@@ -38,11 +38,12 @@ def score_match(left: NormalizedMarket, right: NormalizedMarket) -> MatchCandida
     title = fuzzy_title_score(left.title, right.title)
     entity_overlap = jaccard_overlap(lf.tokens, rf.tokens)
     threshold_match = _numeric_similarity(lf.thresholds, rf.thresholds)
-    year_match = 1.0 if lf.years & rf.years else 0.3
+    # Missing year overlap should be a weak negative, not a near-failure on its own.
+    year_match = 1.0 if lf.years & rf.years else 0.4
     category_match = (
         1.0
         if left.category and right.category and left.category == right.category
-        else 0.4
+        else 0.5
     )
     polarity = polarity_match(left, right)
     rules = rules_consistency(left, right)
@@ -54,6 +55,8 @@ def score_match(left: NormalizedMarket, right: NormalizedMarket) -> MatchCandida
         close_time_score = 1.0
     elif distance <= 48:
         close_time_score = 0.7
+    elif distance <= 7 * 24:
+        close_time_score = 0.35
     else:
         close_time_score = 0.15
 
@@ -82,18 +85,20 @@ def score_match(left: NormalizedMarket, right: NormalizedMarket) -> MatchCandida
 
     warnings: list[str] = []
     penalty = 0.0
+    # Penalties are intentionally moderate because weak signals are already represented
+    # in the weighted score above; this avoids compounding strictness twice.
     if threshold_match == 0.0:
         warnings.append("Thresholds do not match")
-        penalty += 0.12
-    if close_time_score < 0.5:
-        warnings.append("Close times are far apart")
         penalty += 0.08
+    if close_time_score <= 0.15:
+        warnings.append("Close times are far apart")
+        penalty += 0.05
     if polarity < 0.5:
         warnings.append("Potential polarity mismatch")
-        penalty += 0.1
+        penalty += 0.08
     if rules < 0.5:
         warnings.append("Rules text may contradict")
-        penalty += 0.1
+        penalty += 0.08
 
     score = max(0.0, min(1.0, score - penalty))
     manual_review = 0.75 <= score < 0.9 or bool(warnings)

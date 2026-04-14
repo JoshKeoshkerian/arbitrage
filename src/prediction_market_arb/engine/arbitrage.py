@@ -53,7 +53,11 @@ def net_unit_profit(fee_adjusted_cost: float) -> float:
 
 
 def net_edge_percentage(unit_profit: float, fee_adjusted_cost_value: float) -> float:
-    """Net edge percentage over total cost basis."""
+    """Return ROI on capital for one locked complement unit.
+
+    Example: 0.02 means a 2% return on the fee-adjusted capital required,
+    not an absolute $0.02 spread per unit.
+    """
 
     if fee_adjusted_cost_value <= 0:
         return 0.0
@@ -64,13 +68,19 @@ def evaluate_complement_arb(
     candidate: MatchCandidate,
     slippage_bps: int,
     min_net_edge: float,
+    min_net_unit_profit: float = 0.0,
 ) -> list[ArbitrageOpportunity]:
-    """Evaluate both directions for YES/NO cross-platform complement arb."""
+    """Evaluate both directions for YES/NO cross-platform complement arb.
+
+    Filtering keeps opportunities that pass both ROI (`min_net_edge`) and
+    absolute unit-profit (`min_net_unit_profit`) thresholds.
+    """
 
     return [
         opp
         for opp in assess_complement_arb(candidate, slippage_bps)
         if opp.breakdown.net_edge_percentage >= min_net_edge
+        and opp.breakdown.net_unit_profit >= min_net_unit_profit
     ]
 
 
