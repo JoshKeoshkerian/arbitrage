@@ -116,6 +116,8 @@ class KalshiAdapter(MarketDataAdapter):
                                 break
                             market_payload = market_body
                             consecutive_rate_limits = 0
+                            import time
+                            time.sleep(0.1) # prevent 429
                             break
                         except Exception as exc:  # noqa: BLE001
                             logger.warning(

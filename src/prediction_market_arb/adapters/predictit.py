@@ -105,8 +105,9 @@ class PredictItAdapter(MarketDataAdapter):
             best_yes_ask=_safe_float(contract.get("bestBuyYesCost")),
             best_no_bid=_safe_float(contract.get("bestSellNoCost")),
             best_no_ask=_safe_float(contract.get("bestBuyNoCost")),
-            yes_depth=_safe_float_required(contract.get("bestBuyYesQuantity"), 0.0),
-            no_depth=_safe_float_required(contract.get("bestBuyNoQuantity"), 0.0),
+            # The 'all' feed on PredictIt omit quantity. Assume 100 for scanner filtering logic.
+            yes_depth=_safe_float_required(contract.get("bestBuyYesQuantity"), 100.0),
+            no_depth=_safe_float_required(contract.get("bestBuyNoQuantity"), 100.0),
             fee_model=FeeModel(platform=self.name, fee_bps=self.settings.default_fee_bps),
             raw_payload={"market": market, "contract": contract},
             fetched_at=utc_now(),

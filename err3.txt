@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/workspaces/arbitrage/one_off_eval3.py", line 33, in <module>
+    print(f"Gross: {o.breakdown.gross_edge:.4f}, Net: {o.breakdown.net_edge_percentage:.4f}, Size: {o.max_size_estimate:.4f}, YES:{yes_m.platform}:{yes_m.best_yes_ask}/{yes_m.best_yes_ask_size}, NO:{no_m.platform}:{no_m.best_no_ask}/{no_m.best_no_ask_size}")
+                                                                                                                                                                         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/arbitrage/.venv/lib/python3.11/site-packages/pydantic/main.py", line 1042, in __getattr__
+    raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')
+AttributeError: 'NormalizedMarket' object has no attribute 'best_yes_ask_size'. Did you mean: 'best_yes_ask'?

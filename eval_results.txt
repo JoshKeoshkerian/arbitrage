@@ -1,0 +1,17 @@
+Top 10 edges:
+Edge: 22.7383, Gross: 0.9580, size: 0.0000, polymarket vs predictit
+Edge: 15.0808, Gross: 0.9379, size: 0.0000, polymarket vs predictit
+Edge: 12.8473, Gross: 0.9279, size: 0.0000, polymarket vs predictit
+Edge: 12.8473, Gross: 0.9279, size: 0.0000, polymarket vs predictit
+Edge: 12.8473, Gross: 0.9279, size: 0.0000, polymarket vs predictit
+Edge: 12.8473, Gross: 0.9279, size: 0.0000, polymarket vs predictit
+Edge: 12.8473, Gross: 0.9279, size: 0.0000, polymarket vs predictit
+Edge: 12.8473, Gross: 0.9279, size: 0.0000, polymarket vs predictit
+Edge: 12.8473, Gross: 0.9279, size: 0.0000, polymarket vs predictit
+Edge: 12.6576, Gross: 0.9269, size: 0.0000, polymarket vs predictit
+Bottom 5 edges:
+Edge: -0.4960, Gross: -0.9800, predictit vs polymarket
+Edge: -0.4960, Gross: -0.9800, predictit vs polymarket
+Edge: -0.4960, Gross: -0.9800, predictit vs polymarket
+Edge: -0.4960, Gross: -0.9800, predictit vs polymarket
+Edge: -0.4960, Gross: -0.9800, predictit vs polymarket

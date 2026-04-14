@@ -1,0 +1,90 @@
+Kalshi event market fetch attempt 1 failed for KXCOLONIZEMARS-50: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXCOLONIZEMARS-50&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXCOLONIZEMARS-50: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXCOLONIZEMARS-50&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXPERSONPRESMAM-45: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXPERSONPRESMAM-45&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXPERSONPRESMAM-45: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXPERSONPRESMAM-45&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXXISUCCESSOR-45JAN01: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXXISUCCESSOR-45JAN01&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXPERSONPRESFUENTES-45: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXPERSONPRESFUENTES-45&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXPERSONPRESFUENTES-45: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXPERSONPRESFUENTES-45&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXNEXTISRAELPM-45JAN01: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXNEXTISRAELPM-45JAN01&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXNEXTISRAELPM-45JAN01: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXNEXTISRAELPM-45JAN01&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXG7LEADEROUT-45JAN01: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXG7LEADEROUT-45JAN01&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXG7LEADEROUT-45JAN01: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXG7LEADEROUT-45JAN01&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXRAMPBREX-40: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXRAMPBREX-40&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXRAMPBREX-40: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXRAMPBREX-40&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXOAIANTH-40: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXOAIANTH-40&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXFUSION: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXFUSION&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXDEELRIP-40: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXDEELRIP-40&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXDEELRIP-40: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXDEELRIP-40&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXPOPCHANGESTATE10-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXPOPCHANGESTATE10-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXPOPCHANGESTATE10-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXPOPCHANGESTATE10-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXEARTHQUAKECALIFORNIA-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXEARTHQUAKECALIFORNIA-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXEARTHQUAKECALIFORNIA-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXEARTHQUAKECALIFORNIA-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXROBOTMARS-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXROBOTMARS-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXPERFORMBONDSONG-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXPERFORMBONDSONG-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXPERFORMBONDSONG-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXPERFORMBONDSONG-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXJOHNNYDEPP-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXJOHNNYDEPP-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXJOHNNYDEPP-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXJOHNNYDEPP-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXBRUVSEAT-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXBRUVSEAT-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXBRUVSEAT-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXBRUVSEAT-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXAFRICALEADEROUT-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXAFRICALEADEROUT-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXAFRICALEADEROUT-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXAFRICALEADEROUT-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXACTORSONNYCROCKETT-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXACTORSONNYCROCKETT-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXACTORSONNYCROCKETT-35: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXACTORSONNYCROCKETT-35&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXFDATYPE1DIABETES-33: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXFDATYPE1DIABETES-33&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXFDATYPE1DIABETES-33: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXFDATYPE1DIABETES-33&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for EUCLIMATE: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=EUCLIMATE&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for EUCLIMATE: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=EUCLIMATE&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 3 failed for EUCLIMATE: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=EUCLIMATE&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for INDIACLIMATE-30: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=INDIACLIMATE-30&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXNEXTSPEAKER-31: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXNEXTSPEAKER-31&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXNEXTSPEAKER-31: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXNEXTSPEAKER-31&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXMOONMAN-31: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXMOONMAN-31&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXMOONMAN-31: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXMOONMAN-31&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for KXAGICO-COMP: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXAGICO-COMP&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 2 failed for KXAGICO-COMP: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=KXAGICO-COMP&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+Kalshi event market fetch attempt 1 failed for USCLIMATE: Client error '429 Too Many Requests' for url 'https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=USCLIMATE&limit=5'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429

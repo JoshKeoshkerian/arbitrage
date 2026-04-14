@@ -1,0 +1,4 @@
+Total evaluated candidates: 2527
+Total evaluated opps (2 dirs each): 5054
+Opps with edge > 0 and size > 0: 1
+Edge: 0.1813, size: 10.0000, polymarket vs kalshi, YES: KXAGICO-COMP-26Q4, NO: 559651

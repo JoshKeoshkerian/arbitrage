@@ -1,0 +1,11 @@
+Top 10 by gross edge WITH size > 0:
+Gross: 0.9580, Net: 22.7383, Size: 100.0000, YES:polymarket ask=0.002/4176103.54574, NO:predictit ask=0.04/100.0
+Gross: 0.9379, Net: 15.0808, Size: 100.0000, YES:polymarket ask=0.002/4176103.54574, NO:predictit ask=0.06/100.0
+Gross: 0.9279, Net: 12.8473, Size: 100.0000, YES:polymarket ask=0.002/950942.86802, NO:predictit ask=0.07/100.0
+Gross: 0.9279, Net: 12.8473, Size: 100.0000, YES:polymarket ask=0.002/522141.91197, NO:predictit ask=0.07/100.0
+Gross: 0.9279, Net: 12.8473, Size: 100.0000, YES:polymarket ask=0.002/4176103.54574, NO:predictit ask=0.07/100.0
+Gross: 0.9279, Net: 12.8473, Size: 100.0000, YES:polymarket ask=0.002/4610901.14666, NO:predictit ask=0.07/100.0
+Gross: 0.9279, Net: 12.8473, Size: 100.0000, YES:polymarket ask=0.002/4726954.21821, NO:predictit ask=0.07/100.0
+Gross: 0.9279, Net: 12.8473, Size: 100.0000, YES:polymarket ask=0.002/4822601.9808, NO:predictit ask=0.07/100.0
+Gross: 0.9279, Net: 12.8473, Size: 100.0000, YES:polymarket ask=0.002/4820738.76953, NO:predictit ask=0.07/100.0
+Gross: 0.9269, Net: 12.6576, Size: 100.0000, YES:polymarket ask=0.003/560645.89494, NO:predictit ask=0.07/100.0
