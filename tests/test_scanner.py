@@ -92,7 +92,7 @@ def test_scanner_top_candidates_returns_sorted_rows(env_setup: str) -> None:
     init_db(engine)
     session = make_session_factory(engine)()
     repo = Repository(session)
-    settings = Settings(MATCH_CONFIDENCE_THRESHOLD=0.4)
+    settings = Settings(MATCH_CONFIDENCE_THRESHOLD=0.4, MAX_SETTLEMENT_DAYS=0)
     scanner = ScannerService(settings, [], repo, [])
 
     try:
@@ -207,5 +207,188 @@ def test_scanner_top_raw_assessments_returns_rows(env_setup: str) -> None:
         rows = scanner.find_top_raw_assessments(limit=5, min_score=0.4)
 
         assert rows
+    finally:
+        session.close()
+
+
+def test_scanner_adaptive_fallback_recovers_candidates(env_setup: str) -> None:
+    engine = make_engine(f"sqlite:///{env_setup}")
+    init_db(engine)
+    session = make_session_factory(engine)()
+    repo = Repository(session)
+    settings = Settings(
+        MATCH_CONFIDENCE_THRESHOLD=0.99,
+        ADAPTIVE_MATCH_FALLBACK_ENABLED=True,
+        ADAPTIVE_MATCH_FALLBACK_FLOOR=0.60,
+        MAX_SETTLEMENT_DAYS=0,
+        MIN_NET_EDGE=0.001,
+        ENABLE_INTRA_MARKET_ARB=False,
+        SLIPPAGE_BPS=0,
+    )
+    scanner = ScannerService(settings, [], repo, [])
+
+    try:
+        source_markets = {
+            "alpha": [
+                _market(
+                    "alpha",
+                    "a",
+                    yes_ask=0.40,
+                    no_ask=0.60,
+                    title="Will US CPI be above 3.0% in Dec 2026?",
+                )
+            ],
+            "beta": [
+                _market(
+                    "beta",
+                    "b",
+                    yes_ask=0.45,
+                    no_ask=0.50,
+                    title="Will US CPI be above 3.0 percent in Dec 2026?",
+                )
+            ],
+        }
+
+        opportunities = scanner._scan_opportunities(source_markets)
+        assert opportunities, "adaptive fallback should recover plausible candidates"
+    finally:
+        session.close()
+
+
+def test_scanner_rejects_zero_size_opportunities(env_setup: str) -> None:
+    engine = make_engine(f"sqlite:///{env_setup}")
+    init_db(engine)
+    session = make_session_factory(engine)()
+    repo = Repository(session)
+    settings = Settings(
+        MATCH_CONFIDENCE_THRESHOLD=0.4,
+        MIN_EXECUTABLE_SIZE=1.0,
+        MIN_NET_EDGE=0.001,
+        ENABLE_INTRA_MARKET_ARB=False,
+        SLIPPAGE_BPS=0,
+    )
+    scanner = ScannerService(settings, [], repo, [])
+
+    try:
+        source_markets = {
+            "alpha": [
+                _market(
+                    "alpha",
+                    "a",
+                    yes_ask=0.40,
+                    no_ask=0.60,
+                    title="Will US CPI be above 3.0% in Dec 2026?",
+                )
+            ],
+            "beta": [
+                _market(
+                    "beta",
+                    "b",
+                    yes_ask=0.45,
+                    no_ask=0.50,
+                    title="Will US CPI be above 3.0 percent in Dec 2026?",
+                )
+            ],
+        }
+
+        source_markets["alpha"][0].yes_depth = 0
+        source_markets["alpha"][0].no_depth = 0
+        source_markets["beta"][0].yes_depth = 0
+        source_markets["beta"][0].no_depth = 0
+
+        opportunities = scanner._scan_opportunities(source_markets)
+        assert opportunities == []
+    finally:
+        session.close()
+
+
+def test_scanner_rejects_markets_outside_settlement_horizon(env_setup: str) -> None:
+    engine = make_engine(f"sqlite:///{env_setup}")
+    init_db(engine)
+    session = make_session_factory(engine)()
+    repo = Repository(session)
+    settings = Settings(
+        MATCH_CONFIDENCE_THRESHOLD=0.4,
+        MAX_SETTLEMENT_DAYS=30,
+        MIN_NET_EDGE=0.001,
+        ENABLE_INTRA_MARKET_ARB=False,
+        SLIPPAGE_BPS=0,
+    )
+    scanner = ScannerService(settings, [], repo, [])
+
+    try:
+        source_markets = {
+            "alpha": [_market("alpha", "a", yes_ask=0.40, no_ask=0.60)],
+            "beta": [_market("beta", "b", yes_ask=0.45, no_ask=0.50)],
+        }
+
+        far_future = datetime(2026, 12, 31, 21, 0, tzinfo=UTC)
+        source_markets["alpha"][0].close_time = far_future
+        source_markets["beta"][0].close_time = far_future
+
+        opportunities = scanner._scan_opportunities(source_markets)
+        assert opportunities == []
+    finally:
+        session.close()
+
+
+def test_top_candidates_respect_settlement_horizon(env_setup: str) -> None:
+    engine = make_engine(f"sqlite:///{env_setup}")
+    init_db(engine)
+    session = make_session_factory(engine)()
+    repo = Repository(session)
+    settings = Settings(MATCH_CONFIDENCE_THRESHOLD=0.4, MAX_SETTLEMENT_DAYS=30)
+    scanner = ScannerService(settings, [], repo, [])
+
+    try:
+        near_future = datetime.now(UTC).replace(microsecond=0)
+        far_future = datetime(2028, 6, 1, 12, 0, tzinfo=UTC)
+
+        source_markets = {
+            "alpha": [
+                _market(
+                    "alpha",
+                    "near-a",
+                    yes_ask=0.40,
+                    no_ask=0.60,
+                    title="Will US CPI be above 3.0% in the next month?",
+                ),
+                _market(
+                    "alpha",
+                    "far-a",
+                    yes_ask=0.40,
+                    no_ask=0.60,
+                    title="Will Gavin Newsom win the 2028 Democratic presidential nomination?",
+                ),
+            ],
+            "beta": [
+                _market(
+                    "beta",
+                    "near-b",
+                    yes_ask=0.45,
+                    no_ask=0.50,
+                    title="Will US CPI be above 3.0 percent in the next month?",
+                ),
+                _market(
+                    "beta",
+                    "far-b",
+                    yes_ask=0.45,
+                    no_ask=0.50,
+                    title="Who will win the 2028 Democratic presidential nomination? - Gavin Newsom",
+                ),
+            ],
+        }
+
+        source_markets["alpha"][0].close_time = near_future
+        source_markets["beta"][0].close_time = near_future
+        source_markets["alpha"][1].close_time = far_future
+        source_markets["beta"][1].close_time = far_future
+
+        scanner.fetch_all = lambda: source_markets
+        top = scanner.find_top_candidates(limit=10, min_score=0.4)
+
+        assert top
+        assert all("2028" not in c.market_a.title for c in top)
+        assert all("2028" not in c.market_b.title for c in top)
     finally:
         session.close()

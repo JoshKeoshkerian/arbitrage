@@ -19,7 +19,7 @@ class ConsoleAlertSink(AlertSink):
         yes_market = left if left.platform == opportunity.buy_yes_on_platform else right
         no_market = left if left.platform == opportunity.buy_no_on_platform else right
         logger.info(
-            "Arb: buy YES on %s, NO on %s | edge=%.4f | size=%.2f | score=%.2f | YES=%s | NO=%s",
+            "Arb: buy YES on %s, NO on %s | edge=%.4f | size=%.4f | score=%.2f | YES=%s | NO=%s",
             opportunity.buy_yes_on_platform,
             opportunity.buy_no_on_platform,
             opportunity.breakdown.net_edge_percentage,

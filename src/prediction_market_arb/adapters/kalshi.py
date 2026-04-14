@@ -51,6 +51,11 @@ class KalshiAdapter(MarketDataAdapter):
         retries = self.settings.http_max_retries + 1
         collected: list[NormalizedMarket] = []
         max_event_pages = 2
+        max_event_tickers = min(self.settings.kalshi_max_event_tickers_per_cycle, limit)
+        per_ticker_limit = self.settings.kalshi_event_market_limit_per_ticker
+        max_consecutive_rate_limits = self.settings.kalshi_max_consecutive_rate_limits
+        consecutive_rate_limits = 0
+        tickers_seen = 0
 
         with httpx.Client(timeout=self.settings.http_timeout_seconds) as client:
             cursor: str | None = None
@@ -90,19 +95,27 @@ class KalshiAdapter(MarketDataAdapter):
                     event_ticker = event.get("event_ticker")
                     if not isinstance(event_ticker, str) or not event_ticker:
                         continue
+                    if tickers_seen >= max_event_tickers:
+                        logger.info(
+                            "Kalshi event fetch capped at %s tickers for this cycle",
+                            max_event_tickers,
+                        )
+                        return collected
+                    tickers_seen += 1
 
                     market_payload: dict[str, Any] | None = None
                     for attempt in range(1, retries + 1):
                         try:
                             market_response = client.get(
                                 self.endpoint,
-                                params={"event_ticker": event_ticker, "limit": 10},
+                                params={"event_ticker": event_ticker, "limit": per_ticker_limit},
                             )
                             market_response.raise_for_status()
                             market_body = market_response.json()
                             if not isinstance(market_body, dict):
                                 break
                             market_payload = market_body
+                            consecutive_rate_limits = 0
                             break
                         except Exception as exc:  # noqa: BLE001
                             logger.warning(
@@ -111,6 +124,14 @@ class KalshiAdapter(MarketDataAdapter):
                                 event_ticker,
                                 exc,
                             )
+                            if "429" in str(exc):
+                                consecutive_rate_limits += 1
+                                if consecutive_rate_limits >= max_consecutive_rate_limits:
+                                    logger.warning(
+                                        "Kalshi event fetch stopping early after %s consecutive rate limits",
+                                        consecutive_rate_limits,
+                                    )
+                                    return collected
                             if attempt == retries:
                                 market_payload = None
 

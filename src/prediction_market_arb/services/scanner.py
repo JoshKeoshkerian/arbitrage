@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 import logging
 from itertools import combinations, product
 
@@ -12,6 +13,7 @@ from prediction_market_arb.config import Settings
 from prediction_market_arb.engine.arbitrage import assess_complement_arb, evaluate_complement_arb
 from prediction_market_arb.engine.filters import filter_candidates, filter_candidates_with_diagnostics
 from prediction_market_arb.engine.paper_trader import simulate_opportunity
+from prediction_market_arb.matching.candidate_generation import generate_cross_platform_candidates
 from prediction_market_arb.matching.scorer import score_match
 from prediction_market_arb.models.market import NormalizedMarket
 from prediction_market_arb.models.match import MatchCandidate, MatchExplanation
@@ -32,7 +34,9 @@ class OpportunityFunnelSummary:
     profitable_before_threshold: int
     near_misses: int
     missing_ask_rejections: int
+    outside_settlement_window_rejections: int
     low_size_rejections: int
+    below_min_size_rejections: int
     rejected_min_unit_profit: int
     gross_positive_but_net_nonpositive: int
 
@@ -98,13 +102,15 @@ class ScannerService:
             all_markets = [m for markets in source_markets.values() for m in markets]
             persist_markets(self.repo, all_markets)
             logger.info(
-                "Scan config: strict_mode=%s match_threshold=%.3f min_net_edge=%.3f min_net_unit_profit=%.4f slippage_bps=%s",
+                "Scan config: strict_mode=%s match_threshold=%.3f min_net_edge=%.3f min_net_unit_profit=%.4f min_executable_size=%.4f max_settlement_days=%s slippage_bps=%s",
                 self.settings.strict_mode,
                 self.settings.strict_match_confidence_threshold
                 if self.settings.strict_mode
                 else self.settings.match_confidence_threshold,
                 self.settings.min_net_edge,
                 self.settings.min_net_unit_profit,
+                self.settings.min_executable_size,
+                self.settings.max_settlement_days,
                 self.settings.slippage_bps,
             )
 
@@ -259,6 +265,38 @@ class ScannerService:
             diagnostics.rejected_low_score,
             diagnostics.rejected_implausible,
         )
+
+        if (
+            not filtered
+            and diagnostics.total_candidates > 0
+            and self.settings.adaptive_match_fallback_enabled
+            and not self.settings.strict_mode
+            and self.settings.adaptive_match_fallback_floor < self.settings.match_confidence_threshold
+        ):
+            fallback_filtered, fallback_diagnostics = filter_candidates_with_diagnostics(
+                candidates,
+                threshold=self.settings.adaptive_match_fallback_floor,
+                strict_mode=False,
+                strict_threshold=self.settings.strict_match_confidence_threshold,
+                allow_implausible_matches=self.settings.allow_implausible_matches,
+            )
+            if fallback_filtered:
+                logger.warning(
+                    "Adaptive fallback activated: threshold %.3f -> %.3f produced %s plausible candidates",
+                    self.settings.match_confidence_threshold,
+                    self.settings.adaptive_match_fallback_floor,
+                    len(fallback_filtered),
+                )
+                logger.info(
+                    "Fallback funnel: raw=%s score_pass=%s plausible_pass=%s rejected_low_score=%s rejected_implausible=%s",
+                    fallback_diagnostics.total_candidates,
+                    fallback_diagnostics.score_passed,
+                    fallback_diagnostics.plausible_passed,
+                    fallback_diagnostics.rejected_low_score,
+                    fallback_diagnostics.rejected_implausible,
+                )
+                filtered = fallback_filtered
+
         self._log_top_candidates(filtered, label="filtered-candidates")
 
         opportunities, near_misses, summary = self._evaluate_candidates_with_diagnostics(
@@ -273,8 +311,9 @@ class ScannerService:
             summary.near_misses,
         )
         logger.info(
-            "Main scan rejection detail: missing_asks=%s low_size=%s rejected_min_unit_profit=%s gross_positive_but_net_nonpositive=%s",
+            "Main scan rejection detail: missing_asks=%s outside_settlement_window=%s low_size=%s rejected_min_unit_profit=%s gross_positive_but_net_nonpositive=%s",
             summary.missing_ask_rejections,
+            summary.outside_settlement_window_rejections,
             summary.low_size_rejections,
             summary.rejected_min_unit_profit,
             summary.gross_positive_but_net_nonpositive,
@@ -326,6 +365,7 @@ class ScannerService:
         persist: bool,
     ) -> list[MatchCandidate]:
         platforms = sorted(source_markets.keys())
+        platform_pairs = list(combinations(platforms, 2))
         if len(platforms) < 2:
             logger.warning(
                 "Candidate generation skipped: need >=2 platforms, found %s (%s)",
@@ -335,16 +375,70 @@ class ScannerService:
             return []
 
         candidates = []
-        for left_platform, right_platform in combinations(platforms, 2):
-            for left, right in product(source_markets[left_platform], source_markets[right_platform]):
-                candidate = score_match(left, right)
-                if persist:
-                    self.repo.store_match_candidate(candidate)
-                candidates.append(candidate)
+
+        if self.settings.use_full_cross_product_candidates:
+            # Fallback to brute-force comparison (for debugging/validation)
+            logger.info("Using full cross-product candidate generation (fallback mode)")
+            for left_platform, right_platform in platform_pairs:
+                for left, right in product(source_markets[left_platform], source_markets[right_platform]):
+                    candidate = score_match(left, right)
+                    if persist:
+                        self.repo.store_match_candidate(candidate)
+                    candidates.append(candidate)
+            logger.info(
+                "Built %s raw cross-platform candidate pairs from %s platforms",
+                len(candidates),
+                len(platforms),
+            )
+        else:
+            # Use smart candidate generation with retrieval and blocking
+            logger.info("Using smart candidate generation with multi-stage retrieval")
+            for left_platform, right_platform in platform_pairs:
+                left_markets = source_markets[left_platform]
+                right_markets = source_markets[right_platform]
+
+                # Generate candidates using smart retrieval
+                candidate_pairs, stats = generate_cross_platform_candidates(
+                    source_markets=left_markets,
+                    target_markets=right_markets,
+                    max_candidates_per_market=self.settings.max_candidates_per_market,
+                    min_shared_tokens=self.settings.min_shared_tokens,
+                    enable_category_blocking=self.settings.enable_category_blocking,
+                    enable_year_blocking=self.settings.enable_year_blocking,
+                    enable_threshold_blocking=self.settings.enable_threshold_blocking,
+                    max_close_time_distance_hours=self.settings.max_close_time_distance_hours,
+                )
+
+                # Log detailed diagnostics for this platform pair
+                logger.info(
+                    "Platform pair %s<->%s: full_cross_product=%s smart_generated=%s "
+                    "reduction=%.1f%% avg_shortlist=%.1f",
+                    left_platform,
+                    right_platform,
+                    stats.full_cross_product_size,
+                    stats.generated_candidates,
+                    100 * (1 - stats.generated_candidates / max(stats.full_cross_product_size, 1)),
+                    stats.avg_shortlist_size,
+                )
+                logger.debug(
+                    "Retrieval sources: tokens=%s years=%s thresholds=%s category=%s",
+                    stats.candidates_from_token_overlap,
+                    stats.candidates_from_year_overlap,
+                    stats.candidates_from_threshold_overlap,
+                    stats.candidates_from_category_overlap,
+                )
+
+                # Score only the generated shortlist
+                for left, right in candidate_pairs:
+                    candidate = score_match(left, right)
+                    if persist:
+                        self.repo.store_match_candidate(candidate)
+                    candidates.append(candidate)
+
         logger.info(
-            "Built %s raw cross-platform candidate pairs from %s platforms",
+            "Built %s total candidates across %s platform pairs",
             len(candidates),
-            len(platforms),
+            len(platform_pairs),
         )
         return candidates
 
@@ -454,6 +548,13 @@ class ScannerService:
             strict_threshold=self.settings.strict_match_confidence_threshold,
             allow_implausible_matches=self.settings.allow_implausible_matches,
         )
+        if self.settings.max_settlement_days > 0:
+            settlement_cutoff = utc_now() + timedelta(days=self.settings.max_settlement_days)
+            filtered = [
+                candidate
+                for candidate in filtered
+                if self._candidate_within_settlement_window(candidate, settlement_cutoff)
+            ]
         filtered.sort(key=lambda row: row.explanation.score, reverse=True)
         return filtered[:limit]
 
@@ -465,8 +566,19 @@ class ScannerService:
         raw_assessments: list[ArbitrageOpportunity] = []
         evaluate_survivors: list[ArbitrageOpportunity] = []
         missing_ask_rejections = 0
+        outside_settlement_window_rejections = 0
+        settlement_cutoff = None
+        if self.settings.max_settlement_days > 0:
+            settlement_cutoff = utc_now() + timedelta(days=self.settings.max_settlement_days)
 
         for candidate in candidates:
+            if settlement_cutoff and not self._candidate_within_settlement_window(
+                candidate,
+                settlement_cutoff,
+            ):
+                outside_settlement_window_rejections += 1
+                continue
+
             for yes_market, no_market in (
                 (candidate.market_a, candidate.market_b),
                 (candidate.market_b, candidate.market_a),
@@ -502,8 +614,22 @@ class ScannerService:
             opp
             for opp in evaluate_survivors
             if opp.breakdown.net_unit_profit >= self.settings.min_net_unit_profit
+            and opp.max_size_estimate >= self.settings.min_executable_size
         ]
-        rejected_min_unit_profit = len(evaluate_survivors) - len(accepted)
+        rejected_min_unit_profit = len(
+            [
+                opp
+                for opp in evaluate_survivors
+                if opp.breakdown.net_unit_profit < self.settings.min_net_unit_profit
+            ]
+        )
+        below_min_size_rejections = len(
+            [
+                opp
+                for opp in evaluate_survivors
+                if opp.max_size_estimate < self.settings.min_executable_size
+            ]
+        )
         near_misses = [
             opp
             for opp in raw_assessments
@@ -518,12 +644,14 @@ class ScannerService:
             profitable_before_threshold=profitable_before_threshold,
             near_misses=len(near_misses),
             missing_ask_rejections=missing_ask_rejections,
+            outside_settlement_window_rejections=outside_settlement_window_rejections,
             low_size_rejections=low_size_rejections,
+            below_min_size_rejections=below_min_size_rejections,
             rejected_min_unit_profit=rejected_min_unit_profit,
             gross_positive_but_net_nonpositive=gross_positive_but_net_nonpositive,
         )
         logger.info(
-            "%s funnel: assessed=%s profitable_before_threshold=%s evaluate_survivors=%s accepted=%s near_misses=%s missing_asks=%s low_size=%s",
+            "%s funnel: assessed=%s profitable_before_threshold=%s evaluate_survivors=%s accepted=%s near_misses=%s missing_asks=%s outside_settlement_window=%s low_size=%s below_min_size=%s",
             label,
             summary.raw_assessed,
             summary.profitable_before_threshold,
@@ -531,9 +659,22 @@ class ScannerService:
             len(accepted),
             summary.near_misses,
             summary.missing_ask_rejections,
+            summary.outside_settlement_window_rejections,
             summary.low_size_rejections,
+            summary.below_min_size_rejections,
         )
         return accepted, near_misses, summary
+
+    def _candidate_within_settlement_window(
+        self,
+        candidate: MatchCandidate,
+        settlement_cutoff,
+    ) -> bool:
+        for market in (candidate.market_a, candidate.market_b):
+            settlement_time = market.resolve_time or market.close_time
+            if settlement_time is None or settlement_time > settlement_cutoff:
+                return False
+        return True
 
     def _log_top_candidates(self, candidates: list[MatchCandidate], label: str, limit: int = 5) -> None:
         if not candidates:
@@ -574,7 +715,7 @@ class ScannerService:
             start=1,
         ):
             logger.info(
-                "%s #%s edge=%.3f%% unit_profit=%.4f size=%.2f score=%.3f %s/%s",
+                "%s #%s edge=%.3f%% unit_profit=%.4f size=%.4f score=%.3f %s/%s",
                 label,
                 idx,
                 opp.breakdown.net_edge_percentage * 100,
