@@ -30,17 +30,27 @@ def parse_market_features(market: NormalizedMarket) -> ParsedFeatures:
     years = {int(y) for y in re.findall(r"\b(20\d{2})\b", text)}
     percentages = {float(p) for p in re.findall(r"(\d+(?:\.\d+)?)\s*%", text)}
     thresholds = set(percentages)
-    thresholds.update(
-        float(v)
-        for v in re.findall(r"\b(\d+(?:\.\d+)?)\b", text)
-        if float(v) < 1000
-    )
+    thresholds.update(_contextual_thresholds(text))
     return ParsedFeatures(
         tokens=tokens,
         years=years,
         percentages=percentages,
         thresholds=thresholds,
     )
+
+
+def _contextual_thresholds(text: str) -> set[float]:
+    """Extract numeric thresholds that are explicitly described in context.
+
+    This intentionally avoids treating years and unrelated counts as thresholds.
+    """
+
+    pattern = re.compile(
+        r"(?:above|below|over|under|greater than|less than|at least|more than|exceed(?:s|ed|ing)?|at most)"
+        r"\s*(\d+(?:\.\d+)?)",
+        re.IGNORECASE,
+    )
+    return {float(value) for value in pattern.findall(text)}
 
 
 def close_time_distance_hours(left: datetime | None, right: datetime | None) -> float | None:

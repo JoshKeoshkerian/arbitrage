@@ -23,6 +23,7 @@ class KalshiAdapter(MarketDataAdapter):
 
     name = KALSHI
     endpoint = "https://api.elections.kalshi.com/trade-api/v2/markets"
+    events_endpoint = "https://api.elections.kalshi.com/trade-api/v2/events"
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -31,26 +32,202 @@ class KalshiAdapter(MarketDataAdapter):
         if self.settings.adapter_mock_mode:
             return self._mock_markets(limit)
 
+        try:
+            event_markets = self._fetch_from_events(limit)
+            if event_markets:
+                return event_markets
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Kalshi event-driven fetch failed, falling back to open-book path: %s", exc)
+
+        return self._fetch_from_open_book(limit)
+
+    def _fetch_from_events(self, limit: int) -> list[NormalizedMarket]:
+        """Fetch open events, then resolve event-specific markets.
+
+        This path yields simple single-market contracts in practice, unlike the
+        generic open-book markets endpoint which is currently composite-heavy.
+        """
+
         retries = self.settings.http_max_retries + 1
-        for attempt in range(1, retries + 1):
-            try:
-                with httpx.Client(timeout=self.settings.http_timeout_seconds) as client:
-                    response = client.get(self.endpoint, params={"status": "open", "limit": limit})
-                    response.raise_for_status()
-                payload = response.json()
-                rows = payload.get("markets") if isinstance(payload, dict) else None
+        collected: list[NormalizedMarket] = []
+        max_event_pages = 2
+
+        with httpx.Client(timeout=self.settings.http_timeout_seconds) as client:
+            cursor: str | None = None
+            pages_seen = 0
+            while len(collected) < limit and pages_seen < max_event_pages:
+                pages_seen += 1
+                event_params: dict[str, Any] = {"status": "open", "limit": 50}
+                if cursor:
+                    event_params["cursor"] = cursor
+
+                events_payload: dict[str, Any] | None = None
+                for attempt in range(1, retries + 1):
+                    try:
+                        response = client.get(self.events_endpoint, params=event_params)
+                        response.raise_for_status()
+                        body = response.json()
+                        if not isinstance(body, dict):
+                            logger.warning("Unexpected Kalshi events payload shape; returning collected live markets")
+                            return collected
+                        events_payload = body
+                        break
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("Kalshi events fetch attempt %s failed: %s", attempt, exc)
+                        if attempt == retries:
+                            return collected
+
+                if events_payload is None:
+                    break
+
+                events = events_payload.get("events")
+                if not isinstance(events, list):
+                    return collected
+
+                for event in events:
+                    if not isinstance(event, dict):
+                        continue
+                    event_ticker = event.get("event_ticker")
+                    if not isinstance(event_ticker, str) or not event_ticker:
+                        continue
+
+                    market_payload: dict[str, Any] | None = None
+                    for attempt in range(1, retries + 1):
+                        try:
+                            market_response = client.get(
+                                self.endpoint,
+                                params={"event_ticker": event_ticker, "limit": 10},
+                            )
+                            market_response.raise_for_status()
+                            market_body = market_response.json()
+                            if not isinstance(market_body, dict):
+                                break
+                            market_payload = market_body
+                            break
+                        except Exception as exc:  # noqa: BLE001
+                            logger.warning(
+                                "Kalshi event market fetch attempt %s failed for %s: %s",
+                                attempt,
+                                event_ticker,
+                                exc,
+                            )
+                            if attempt == retries:
+                                market_payload = None
+
+                    if not market_payload:
+                        continue
+
+                    rows = market_payload.get("markets")
+                    if not isinstance(rows, list):
+                        continue
+
+                    for item in rows:
+                        if not isinstance(item, dict):
+                            continue
+                        if not _is_binary_compatible(item):
+                            continue
+                        collected.append(self._map_market(item))
+                        if len(collected) >= limit:
+                            break
+                    if len(collected) >= limit:
+                        break
+
+                cursor = (
+                    events_payload.get("cursor") if isinstance(events_payload.get("cursor"), str) else None
+                )
+                if not cursor or not events:
+                    break
+
+        return collected
+
+    def _fetch_from_open_book(self, limit: int) -> list[NormalizedMarket]:
+        """Fallback path for legacy open-book polling."""
+
+        retries = self.settings.http_max_retries + 1
+        collected: list[NormalizedMarket] = []
+        max_pages = 3
+
+        with httpx.Client(timeout=self.settings.http_timeout_seconds) as client:
+            cursor: str | None = None
+            pages_seen = 0
+            while len(collected) < limit and pages_seen < max_pages:
+                pages_seen += 1
+                params: dict[str, Any] = {"status": "open", "limit": 50}
+                if cursor:
+                    params["cursor"] = cursor
+
+                payload: dict[str, Any] | None = None
+                for attempt in range(1, retries + 1):
+                    try:
+                        response = client.get(self.endpoint, params=params)
+                        response.raise_for_status()
+                        body = response.json()
+                        if not isinstance(body, dict):
+                            logger.warning("Unexpected Kalshi payload shape; returning collected live markets")
+                            return collected
+                        payload = body
+                        break
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("Kalshi fetch attempt %s failed: %s", attempt, exc)
+                        if attempt == retries:
+                            if collected:
+                                logger.warning(
+                                    "Kalshi fetch interrupted after %s live markets; returning partial results",
+                                    len(collected),
+                                )
+                                return collected
+                            logger.error("Kalshi endpoint unavailable; returning no markets")
+                            return []
+
+                if payload is None:
+                    break
+
+                rows = payload.get("markets")
                 if not isinstance(rows, list):
-                    logger.warning("Unexpected Kalshi payload shape, using mock fallback")
-                    return self._mock_markets(limit)
-                return [self._map_market(item) for item in rows[:limit] if isinstance(item, dict)]
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("Kalshi fetch attempt %s failed: %s", attempt, exc)
-        logger.error("Kalshi endpoint unavailable; returning mock markets")
-        return self._mock_markets(limit)
+                    logger.warning("Unexpected Kalshi market list; returning collected live markets")
+                    return collected
+
+                for item in rows:
+                    if not isinstance(item, dict):
+                        continue
+                    if not _is_binary_compatible(item):
+                        continue
+                    collected.append(self._map_market(item))
+                    if len(collected) >= limit:
+                        break
+
+                cursor = payload.get("cursor") if isinstance(payload.get("cursor"), str) else None
+                if not cursor or not rows:
+                    break
+
+        return collected
 
     def _map_market(self, raw: dict[str, Any]) -> NormalizedMarket:
-        yes_ask = _cents_to_prob(raw.get("yes_ask"))
-        no_ask = _cents_to_prob(raw.get("no_ask"))
+        yes_ask = _safe_float(raw.get("yes_ask_dollars"))
+        if yes_ask is None:
+            yes_ask = _cents_to_prob(raw.get("yes_ask"))
+
+        no_ask = _safe_float(raw.get("no_ask_dollars"))
+        if no_ask is None:
+            no_ask = _cents_to_prob(raw.get("no_ask"))
+
+        yes_bid = _safe_float(raw.get("yes_bid_dollars"))
+        if yes_bid is None:
+            yes_bid = _cents_to_prob(raw.get("yes_bid"))
+
+        no_bid = _safe_float(raw.get("no_bid_dollars"))
+        if no_bid is None:
+            no_bid = _cents_to_prob(raw.get("no_bid"))
+
+        yes_depth = _safe_float(raw.get("yes_ask_size_fp"), 0.0)
+        if yes_depth == 0.0:
+            yes_depth = _safe_float(raw.get("yes_bid_size_fp"), 0.0)
+
+        no_depth = _safe_float(raw.get("no_ask_size_fp"), 0.0)
+        if no_depth == 0.0:
+            no_depth = _safe_float(raw.get("no_bid_size_fp"), 0.0)
+        if no_depth == 0.0:
+            no_depth = yes_depth
         return NormalizedMarket(
             platform=self.name,
             market_id=str(raw.get("ticker", raw.get("id", "unknown"))),
@@ -64,12 +241,12 @@ class KalshiAdapter(MarketDataAdapter):
             status=str(raw.get("status", "unknown")),
             close_time=_parse_dt(raw.get("close_time")),
             resolve_time=_parse_dt(raw.get("settlement_time")),
-            best_yes_bid=_cents_to_prob(raw.get("yes_bid")),
+            best_yes_bid=yes_bid,
             best_yes_ask=yes_ask,
-            best_no_bid=_cents_to_prob(raw.get("no_bid")),
+            best_no_bid=no_bid,
             best_no_ask=no_ask,
-            yes_depth=_safe_float(raw.get("yes_ask_size"), 0.0),
-            no_depth=_safe_float(raw.get("no_ask_size"), 0.0),
+            yes_depth=yes_depth,
+            no_depth=no_depth,
             fee_model=FeeModel(platform=self.name, fee_bps=self.settings.default_fee_bps),
             raw_payload=raw,
             fetched_at=utc_now(),
@@ -159,3 +336,15 @@ def _build_kalshi_url(raw: dict[str, Any]) -> str | None:
         return f"https://www.google.com/search?q={quote_plus('site:kalshi.com ' + event_ticker)}"
 
     return None
+
+
+def _is_binary_compatible(raw: dict[str, Any]) -> bool:
+    """Return True when the payload looks like a simple binary market.
+
+    The current Kalshi open-book feed is dominated by multi-leg markets; this
+    filter keeps the scanner focused on contracts that can be compared to a
+    single binary market on another venue.
+    """
+
+    legs = raw.get("mve_selected_legs") or []
+    return len(legs) <= 1

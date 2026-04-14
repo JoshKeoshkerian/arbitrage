@@ -11,11 +11,12 @@ from sqlalchemy.orm import Session
 from prediction_market_arb.adapters.base import MarketDataAdapter
 from prediction_market_arb.adapters.kalshi import KalshiAdapter
 from prediction_market_arb.adapters.polymarket import PolymarketAdapter
+from prediction_market_arb.adapters.predictit import PredictItAdapter
 from prediction_market_arb.alerts.base import AlertSink
 from prediction_market_arb.alerts.console import ConsoleAlertSink
 from prediction_market_arb.alerts.discord import DiscordAlertSink
 from prediction_market_arb.config import Settings, get_settings
-from prediction_market_arb.constants import KALSHI, POLYMARKET
+from prediction_market_arb.constants import KALSHI, POLYMARKET, PREDICTIT
 from prediction_market_arb.demo.seed_sample_data import sample_markets
 from prediction_market_arb.logging_config import configure_logging
 from prediction_market_arb.models.market import NormalizedMarket
@@ -60,6 +61,8 @@ def _adapters(settings: Settings, use_demo_data: bool = False) -> list[MarketDat
         adapters.append(PolymarketAdapter(settings))
     if settings.enable_kalshi:
         adapters.append(KalshiAdapter(settings))
+    if settings.enable_predictit:
+        adapters.append(PredictItAdapter(settings))
     return adapters
 
 
@@ -100,6 +103,17 @@ def fetch_kalshi(limit: int = typer.Option(10, min=1, help="Max markets to fetch
     adapter = KalshiAdapter(settings)
     markets = adapter.fetch_markets(limit)
     typer.echo(f"kalshi: fetched {len(markets)} markets")
+
+
+@fetch_app.command("predictit")
+def fetch_predictit(limit: int = typer.Option(10, min=1, help="Max markets to fetch.")) -> None:
+    """Fetch from PredictIt adapter and print count."""
+
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    adapter = PredictItAdapter(settings)
+    markets = adapter.fetch_markets(limit)
+    typer.echo(f"predictit: fetched {len(markets)} markets")
 
 
 @fetch_app.command("all")

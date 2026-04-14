@@ -54,6 +54,9 @@ class PolymarketAdapter(MarketDataAdapter):
     def _map_market(self, raw: dict[str, Any]) -> NormalizedMarket:
         close_time = _parse_dt(raw.get("endDate") or raw.get("close_time"))
         yes_ask = _safe_float(raw.get("bestAsk"))
+        no_ask = _safe_float(raw.get("bestNoAsk"))
+        if no_ask is None and yes_ask is not None:
+            no_ask = max(0.0, min(1.0, 1.0 - yes_ask))
         return NormalizedMarket(
             platform=self.name,
             market_id=str(raw.get("id", "unknown")),
@@ -70,7 +73,7 @@ class PolymarketAdapter(MarketDataAdapter):
             best_yes_bid=_safe_float(raw.get("bestBid")),
             best_yes_ask=yes_ask,
             best_no_bid=_safe_float(raw.get("bestNoBid")),
-            best_no_ask=1.0 - yes_ask if yes_ask is not None else None,
+            best_no_ask=no_ask,
             yes_depth=_safe_float_required(raw.get("liquidityNum"), 0.0),
             no_depth=_safe_float_required(raw.get("liquidityNum"), 0.0),
             fee_model=FeeModel(platform=self.name, fee_bps=self.settings.default_fee_bps),

@@ -50,3 +50,23 @@ def test_match_score_low_for_different_thresholds() -> None:
     candidate = score_match(left, right)
     assert candidate.explanation.score < 0.9
     assert "Thresholds do not match" in candidate.explanation.warnings
+
+
+def test_match_score_is_gradual_for_nearby_thresholds() -> None:
+    close = datetime(2026, 12, 20, 21, 0, tzinfo=UTC)
+    left = _market("polymarket", "a", "Will US CPI be above 3.0% in Dec 2026?", close)
+    right = _market("kalshi", "b", "US CPI above 3.2% in Dec 2026?", close)
+
+    candidate = score_match(left, right)
+    assert candidate.explanation.score > 0.75
+    assert candidate.explanation.signals["threshold_match"] > 0.8
+
+
+def test_parse_market_thresholds_ignore_year_noise() -> None:
+    close = datetime(2026, 12, 20, 21, 0, tzinfo=UTC)
+    left = _market("polymarket", "a", "Will CPI be above 3.0% in Dec 2026?", close)
+    right = _market("kalshi", "b", "Will CPI be above 3.0% in Dec 2027?", close)
+
+    candidate = score_match(left, right)
+    assert candidate.explanation.signals["threshold_match"] == 1.0
+    assert candidate.explanation.score < 1.0

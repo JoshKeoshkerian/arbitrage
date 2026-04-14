@@ -10,6 +10,25 @@ from prediction_market_arb.models.match import MatchCandidate, MatchExplanation
 from prediction_market_arb.utils.text import jaccard_overlap
 
 
+def _numeric_similarity(left_values: set[float], right_values: set[float]) -> float:
+    """Return a soft similarity score for two threshold sets."""
+
+    if not left_values and not right_values:
+        return 1.0
+    if not left_values or not right_values:
+        return 0.0
+
+    best = 0.0
+    for left in left_values:
+        for right in right_values:
+            diff = abs(left - right)
+            tolerance = max(2.0, 0.05 * max(abs(left), abs(right), 1.0))
+            similarity = max(0.0, 1.0 - diff / tolerance)
+            if similarity > best:
+                best = similarity
+    return best
+
+
 def score_match(left: NormalizedMarket, right: NormalizedMarket) -> MatchCandidate:
     """Compute weighted confidence score and explanation for a market pair."""
 
@@ -18,7 +37,7 @@ def score_match(left: NormalizedMarket, right: NormalizedMarket) -> MatchCandida
 
     title = fuzzy_title_score(left.title, right.title)
     entity_overlap = jaccard_overlap(lf.tokens, rf.tokens)
-    threshold_match = 1.0 if lf.thresholds & rf.thresholds else 0.0
+    threshold_match = _numeric_similarity(lf.thresholds, rf.thresholds)
     year_match = 1.0 if lf.years & rf.years else 0.3
     category_match = (
         1.0
@@ -62,20 +81,21 @@ def score_match(left: NormalizedMarket, right: NormalizedMarket) -> MatchCandida
     score = sum(signals[key] * weights[key] for key in signals)
 
     warnings: list[str] = []
+    penalty = 0.0
     if threshold_match == 0.0:
         warnings.append("Thresholds do not match")
-        score *= 0.75
+        penalty += 0.12
     if close_time_score < 0.5:
         warnings.append("Close times are far apart")
-        score *= 0.8
+        penalty += 0.08
     if polarity < 0.5:
         warnings.append("Potential polarity mismatch")
-        score *= 0.7
+        penalty += 0.1
     if rules < 0.5:
         warnings.append("Rules text may contradict")
-        score *= 0.65
+        penalty += 0.1
 
-    score = max(0.0, min(1.0, score))
+    score = max(0.0, min(1.0, score - penalty))
     manual_review = 0.75 <= score < 0.9 or bool(warnings)
     explanation = MatchExplanation(score=score, signals=signals, warnings=warnings)
     return MatchCandidate(

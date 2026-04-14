@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from prediction_market_arb.config import Settings
+from prediction_market_arb.models.market import FeeModel, NormalizedMarket
+from prediction_market_arb.services.scanner import ScannerService
+from prediction_market_arb.storage.db import init_db, make_engine, make_session_factory
+from prediction_market_arb.storage.repository import Repository
+
+
+def _market(platform: str, market_id: str, yes_ask: float, no_ask: float) -> NormalizedMarket:
+    now = datetime(2026, 12, 20, 21, 0, tzinfo=UTC)
+    return NormalizedMarket(
+        platform=platform,
+        market_id=market_id,
+        title="Will US CPI be above 3.0% in Dec 2026?",
+        category="economy",
+        status="open",
+        close_time=now,
+        best_yes_ask=yes_ask,
+        best_no_ask=no_ask,
+        best_yes_bid=yes_ask - 0.01,
+        best_no_bid=no_ask - 0.01,
+        yes_depth=100,
+        no_depth=100,
+        fee_model=FeeModel(platform=platform, fee_bps=0),
+        raw_payload={},
+        fetched_at=now,
+    )
+
+
+def test_scanner_builds_candidates_for_all_platform_pairs(env_setup: str) -> None:
+    engine = make_engine(f"sqlite:///{env_setup}")
+    init_db(engine)
+    session = make_session_factory(engine)()
+    repo = Repository(session)
+    scanner = ScannerService(Settings(), [], repo, [])
+
+    try:
+        source_markets = {
+            "alpha": [_market("alpha", "a", yes_ask=0.40, no_ask=0.70)],
+            "beta": [_market("beta", "b", yes_ask=0.45, no_ask=0.50)],
+            "gamma": [_market("gamma", "c", yes_ask=0.44, no_ask=0.52)],
+        }
+
+        candidates = scanner._build_candidates(source_markets, persist=False)
+
+        assert len(candidates) == 3
+    finally:
+        session.close()
+
+
+
+def test_scanner_finds_intra_market_arb_without_cross_platform_match(env_setup: str) -> None:
+    engine = make_engine(f"sqlite:///{env_setup}")
+    init_db(engine)
+    session = make_session_factory(engine)()
+    repo = Repository(session)
+    settings = Settings(
+        ENABLE_INTRA_MARKET_ARB=True,
+        MATCH_CONFIDENCE_THRESHOLD=0.9,
+        MIN_NET_EDGE=0.001,
+        SLIPPAGE_BPS=0,
+    )
+    scanner = ScannerService(settings, [], repo, [])
+
+    try:
+        source_markets = {
+            "alpha": [_market("alpha", "a", yes_ask=0.40, no_ask=0.55)],
+        }
+
+        opportunities = scanner._scan_opportunities(source_markets)
+
+        assert len(opportunities) == 1
+        assert opportunities[0].buy_yes_on_platform == "alpha"
+        assert opportunities[0].buy_no_on_platform == "alpha"
+        assert opportunities[0].breakdown.net_edge_percentage > 0
+    finally:
+        session.close()

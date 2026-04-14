@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from itertools import product
+from itertools import combinations, product
 
 from prediction_market_arb.adapters.base import MarketDataAdapter
 from prediction_market_arb.alerts.base import AlertSink
@@ -13,7 +13,7 @@ from prediction_market_arb.engine.filters import filter_candidates
 from prediction_market_arb.engine.paper_trader import simulate_opportunity
 from prediction_market_arb.matching.scorer import score_match
 from prediction_market_arb.models.market import NormalizedMarket
-from prediction_market_arb.models.match import MatchCandidate
+from prediction_market_arb.models.match import MatchCandidate, MatchExplanation
 from prediction_market_arb.models.opportunity import ArbitrageOpportunity
 from prediction_market_arb.services.snapshotter import persist_markets
 from prediction_market_arb.storage.repository import Repository
@@ -122,6 +122,9 @@ class ScannerService:
                     warnings.append("SPECULATIVE: low-confidence event equivalence")
                     speculative.append(opp.model_copy(update={"warnings": warnings}))
 
+            if self.settings.enable_intra_market_arb:
+                confirmed.extend(self._scan_intra_market_opportunities(source_markets))
+
             for opp in confirmed:
                 row = self.repo.store_opportunity(opp)
                 if paper_trade:
@@ -166,6 +169,43 @@ class ScannerService:
                     min_net_edge=self.settings.min_net_edge,
                 )
             )
+
+        if self.settings.enable_intra_market_arb:
+            opportunities.extend(self._scan_intra_market_opportunities(source_markets))
+
+        return opportunities
+
+    def _scan_intra_market_opportunities(
+        self, source_markets: dict[str, list[NormalizedMarket]]
+    ) -> list[ArbitrageOpportunity]:
+        """Evaluate YES/NO mispricing inside individual markets."""
+
+        opportunities: list[ArbitrageOpportunity] = []
+        for markets in source_markets.values():
+            for market in markets:
+                if market.best_yes_ask is None or market.best_no_ask is None:
+                    continue
+
+                synthetic_candidate = MatchCandidate(
+                    market_a=market,
+                    market_b=market,
+                    explanation=MatchExplanation(
+                        score=1.0,
+                        signals={"intra_market": 1.0},
+                        warnings=["Intra-market YES/NO pricing check"],
+                    ),
+                    manual_review_recommended=False,
+                )
+
+                evaluated = evaluate_complement_arb(
+                    synthetic_candidate,
+                    slippage_bps=self.settings.slippage_bps,
+                    min_net_edge=self.settings.min_net_edge,
+                )
+                if evaluated:
+                    # same-market candidates produce mirrored duplicate legs; keep one.
+                    opportunities.append(evaluated[0])
+
         return opportunities
 
     def _build_candidates(
@@ -178,11 +218,12 @@ class ScannerService:
             return []
 
         candidates = []
-        for left, right in product(source_markets[platforms[0]], source_markets[platforms[1]]):
-            candidate = score_match(left, right)
-            if persist:
-                self.repo.store_match_candidate(candidate)
-            candidates.append(candidate)
+        for left_platform, right_platform in combinations(platforms, 2):
+            for left, right in product(source_markets[left_platform], source_markets[right_platform]):
+                candidate = score_match(left, right)
+                if persist:
+                    self.repo.store_match_candidate(candidate)
+                candidates.append(candidate)
         return candidates
 
     def find_near_misses(self, limit: int = 10) -> list[ArbitrageOpportunity]:
@@ -194,9 +235,10 @@ class ScannerService:
             return []
 
         candidates = []
-        for left, right in product(source_markets[platforms[0]], source_markets[platforms[1]]):
-            candidate = score_match(left, right)
-            candidates.append(candidate)
+        for left_platform, right_platform in combinations(platforms, 2):
+            for left, right in product(source_markets[left_platform], source_markets[right_platform]):
+                candidate = score_match(left, right)
+                candidates.append(candidate)
 
         filtered = filter_candidates(
             candidates,

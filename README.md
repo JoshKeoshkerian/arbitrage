@@ -22,12 +22,12 @@ This MVP is designed to bias toward **false negatives over false positives** and
 ## Architecture
 
 ```text
-+----------------------+      +---------------------+
-|   Polymarket Adapter |      |   Kalshi Adapter    |
-| (read-only REST)     |      | (read-only REST)    |
-+----------+-----------+      +----------+----------+
-           |                             |
-           +-------------+---------------+
++----------------------+  +---------------------+  +----------------------+
+|   Kalshi Adapter     |  |   PredictIt Adapter |  |  Polymarket Adapter  |
+| (read-only REST)     |  | (read-only REST)    |  | (optional, opt-in)   |
++----------+-----------+  +----------+----------+  +----------+-----------+
+           |                         |                         |
+           +-------------+-----------+-------------------------+
                          v
               +-----------------------+
               | Normalized Market     |
@@ -121,6 +121,7 @@ Environment variables are loaded from `.env` via pydantic settings.
 - `DISCORD_WEBHOOK_URL`
 - `ENABLE_POLYMARKET`
 - `ENABLE_KALSHI`
+- `ENABLE_PREDICTIT`
 - `MAX_MARKETS_PER_SOURCE`
 - `SAFE_MODE`
 - `STRICT_MODE`
@@ -137,6 +138,7 @@ See `.env.example` for defaults.
 arb init-db
 arb fetch polymarket
 arb fetch kalshi
+arb fetch predictit
 arb fetch all
 arb demo-seed
 arb scan
