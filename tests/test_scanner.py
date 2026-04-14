@@ -78,3 +78,31 @@ def test_scanner_finds_intra_market_arb_without_cross_platform_match(env_setup: 
         assert opportunities[0].breakdown.net_edge_percentage > 0
     finally:
         session.close()
+
+
+def test_scanner_top_candidates_returns_sorted_rows(env_setup: str) -> None:
+    engine = make_engine(f"sqlite:///{env_setup}")
+    init_db(engine)
+    session = make_session_factory(engine)()
+    repo = Repository(session)
+    settings = Settings(MATCH_CONFIDENCE_THRESHOLD=0.4)
+    scanner = ScannerService(settings, [], repo, [])
+
+    try:
+        source_markets = {
+            "alpha": [
+                _market("alpha", "a1", yes_ask=0.40, no_ask=0.60),
+                _market("alpha", "a2", yes_ask=0.41, no_ask=0.59),
+            ],
+            "beta": [
+                _market("beta", "b1", yes_ask=0.42, no_ask=0.58),
+            ],
+        }
+        scanner.fetch_all = lambda: source_markets
+
+        rows = scanner.find_top_candidates(limit=2, min_score=0.4)
+
+        assert len(rows) >= 1
+        assert rows[0].explanation.score >= rows[-1].explanation.score
+    finally:
+        session.close()

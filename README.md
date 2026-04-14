@@ -144,9 +144,23 @@ arb demo-seed
 arb scan
 arb scan --paper-trade
 arb scan --use-demo-data --paper-trade
+arb diagnostics --limit 10 --min-score 0.5
 arb opportunities
-arb run-loop
+arb run-loop --dedup-window-seconds 900 --diagnostics-limit 5
 arb doctor
+
+# One-click loop control in VS Code
+# Command Palette -> "Tasks: Run Task" -> choose one:
+# - Arb Loop: Start
+# - Arb Loop: Stop
+# - Arb Loop: Status
+# - Arb Loop: Logs
+
+# Optional shell shortcuts
+make loop-start
+make loop-stop
+make loop-status
+make loop-logs
 ```
 
 ## Matching approach

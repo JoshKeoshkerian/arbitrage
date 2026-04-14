@@ -47,3 +47,9 @@ def test_cli_fetch_predictit(env_setup: str) -> None:
     result = runner.invoke(app, ["fetch", "predictit", "--limit", "2"])
     assert result.exit_code == 0
     assert "predictit: fetched" in result.stdout
+
+
+def test_cli_diagnostics_demo(env_setup: str) -> None:
+    get_settings.cache_clear()
+    result = runner.invoke(app, ["diagnostics", "--use-demo-data", "--limit", "3"])
+    assert result.exit_code == 0

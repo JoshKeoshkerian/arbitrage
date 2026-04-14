@@ -304,6 +304,44 @@ def near_misses(
         session.close()
 
 
+@app.command("diagnostics")
+def diagnostics(
+    limit: int = typer.Option(10, min=1, help="Rows to list."),
+    min_score: Annotated[
+        float,
+        typer.Option(help="Minimum match score to include.", min=0.0, max=1.0),
+    ] = 0.5,
+    use_demo_data: bool = typer.Option(
+        False,
+        "--use-demo-data",
+        help="Use deterministic demo data.",
+    ),
+) -> None:
+    """Show top plausible cross-platform candidates even without arb opportunities."""
+
+    settings = get_settings()
+    session, repo = _session_and_repo(settings)
+    try:
+        scanner = ScannerService(
+            settings,
+            _adapters(settings, use_demo_data),
+            repo,
+            _alert_sinks(settings),
+        )
+        rows = scanner.find_top_candidates(limit=limit, min_score=min_score)
+        if not rows:
+            typer.echo("No plausible candidates found.")
+            return
+        for idx, row in enumerate(rows, start=1):
+            typer.echo(
+                f"#{idx} score={row.explanation.score:.2f} "
+                f"{row.market_a.platform}:{row.market_a.market_id} <> "
+                f"{row.market_b.platform}:{row.market_b.market_id}"
+            )
+    finally:
+        session.close()
+
+
 @app.command("demo-seed")
 def demo_seed() -> None:
     """Seed deterministic sample market snapshots into local DB."""
@@ -320,7 +358,17 @@ def demo_seed() -> None:
 
 @app.command("run-loop")
 def run_loop_cmd(
-    paper_trade: bool = typer.Option(False, "--paper-trade", help="Enable simulated paper trades.")
+    paper_trade: bool = typer.Option(False, "--paper-trade", help="Enable simulated paper trades."),
+    dedup_window_seconds: int = typer.Option(
+        900,
+        min=0,
+        help="Suppress duplicate alerts for this many seconds.",
+    ),
+    diagnostics_limit: int = typer.Option(
+        5,
+        min=0,
+        help="Log top plausible candidates each loop iteration (0 disables).",
+    ),
 ) -> None:
     """Run polling scanner loop."""
 
@@ -329,7 +377,13 @@ def run_loop_cmd(
     session, repo = _session_and_repo(settings)
     try:
         scanner = ScannerService(settings, _adapters(settings), repo, _alert_sinks(settings))
-        run_loop(scanner, settings.polling_interval_seconds, paper_trade)
+        run_loop(
+            scanner,
+            settings.polling_interval_seconds,
+            paper_trade,
+            dedup_window_seconds=dedup_window_seconds,
+            diagnostics_limit=diagnostics_limit,
+        )
     finally:
         session.close()
 

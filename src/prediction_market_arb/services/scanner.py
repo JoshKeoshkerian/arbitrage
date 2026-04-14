@@ -258,3 +258,17 @@ class ScannerService:
         ]
         near_misses.sort(key=lambda opp: opp.breakdown.net_edge_percentage, reverse=True)
         return near_misses[:limit]
+
+    def find_top_candidates(self, limit: int = 10, min_score: float = 0.5) -> list[MatchCandidate]:
+        """Return top plausible cross-platform candidates by confidence score."""
+
+        source_markets = self.fetch_all()
+        candidates = self._build_candidates(source_markets, persist=False)
+        filtered = filter_candidates(
+            candidates,
+            threshold=min_score,
+            strict_mode=False,
+            strict_threshold=self.settings.strict_match_confidence_threshold,
+        )
+        filtered.sort(key=lambda row: row.explanation.score, reverse=True)
+        return filtered[:limit]
