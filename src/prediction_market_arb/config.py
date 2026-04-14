@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     http_timeout_seconds: float = Field(default=12.0, alias="HTTP_TIMEOUT_SECONDS", gt=0)
     http_max_retries: int = Field(default=3, alias="HTTP_MAX_RETRIES", ge=0)
     adapter_mock_mode: bool = Field(default=False, alias="ADAPTER_MOCK_MODE")
+    kalshi_api_key_id: str | None = Field(default=None, alias="KALSHI_API_KEY_ID")
+    kalshi_private_key_path: str | None = Field(default=None, alias="KALSHI_PRIVATE_KEY_PATH")
 
     @field_validator("discord_webhook_url", mode="before")
     @classmethod

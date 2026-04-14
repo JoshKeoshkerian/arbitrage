@@ -9,6 +9,13 @@ from urllib.parse import quote_plus
 
 import httpx
 
+import base64
+import time
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
+
+
 from prediction_market_arb.adapters.base import MarketDataAdapter
 from prediction_market_arb.config import Settings
 from prediction_market_arb.constants import KALSHI
@@ -27,6 +34,26 @@ class KalshiAdapter(MarketDataAdapter):
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+
+
+    def _get_auth_headers(self, path: str) -> dict[str, str]:
+        if not getattr(self.settings, 'kalshi_api_key_id', None) or not getattr(self.settings, 'kalshi_private_key_path', None):
+            return {}
+        try:
+            with open(self.settings.kalshi_private_key_path, "rb") as f:
+                priv_key = load_pem_private_key(f.read(), password=None)
+            ts = str(int(time.time() * 1000))
+            msg = (ts + "GET" + path).encode("utf-8")
+            sig = priv_key.sign(msg, padding.PKCS1v15(), hashes.SHA256())
+            return {
+                "KALSHI-ACCESS-KEY": self.settings.kalshi_api_key_id,
+                "KALSHI-ACCESS-SIGNATURE": base64.b64encode(sig).decode("utf-8"),
+                "KALSHI-ACCESS-TIMESTAMP": ts
+            }
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning(f"Failed to generate Kalshi V2 auth headers: {exc}")
+            return {}
 
     def fetch_markets(self, limit: int) -> list[NormalizedMarket]:
         if self.settings.adapter_mock_mode:
@@ -69,7 +96,7 @@ class KalshiAdapter(MarketDataAdapter):
                 events_payload: dict[str, Any] | None = None
                 for attempt in range(1, retries + 1):
                     try:
-                        response = client.get(self.events_endpoint, params=event_params)
+                        response = client.get(self.events_endpoint, params=event_params, headers=self._get_auth_headers("/trade-api/v2/events"))
                         response.raise_for_status()
                         body = response.json()
                         if not isinstance(body, dict):
@@ -109,6 +136,7 @@ class KalshiAdapter(MarketDataAdapter):
                             market_response = client.get(
                                 self.endpoint,
                                 params={"event_ticker": event_ticker, "limit": per_ticker_limit},
+                                headers=self._get_auth_headers("/trade-api/v2/markets"),
                             )
                             market_response.raise_for_status()
                             market_body = market_response.json()
@@ -182,7 +210,7 @@ class KalshiAdapter(MarketDataAdapter):
                 payload: dict[str, Any] | None = None
                 for attempt in range(1, retries + 1):
                     try:
-                        response = client.get(self.endpoint, params=params)
+                        response = client.get(self.endpoint, params=params, headers=self._get_auth_headers("/trade-api/v2/markets"))
                         response.raise_for_status()
                         body = response.json()
                         if not isinstance(body, dict):
