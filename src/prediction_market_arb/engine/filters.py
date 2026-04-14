@@ -6,7 +6,11 @@ from prediction_market_arb.models.match import MatchCandidate
 
 
 def filter_candidates(
-    candidates: list[MatchCandidate], threshold: float, strict_mode: bool, strict_threshold: float
+    candidates: list[MatchCandidate],
+    threshold: float,
+    strict_mode: bool,
+    strict_threshold: float,
+    allow_implausible_matches: bool = False,
 ) -> list[MatchCandidate]:
     """Filter match candidates by confidence and strict mode."""
 
@@ -14,7 +18,8 @@ def filter_candidates(
     return [
         c
         for c in candidates
-        if c.explanation.score >= target and _is_plausible_match(c)
+        if c.explanation.score >= target
+        and (allow_implausible_matches or _is_plausible_match(c))
     ]
 
 

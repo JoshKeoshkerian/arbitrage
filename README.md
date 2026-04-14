@@ -125,6 +125,7 @@ Environment variables are loaded from `.env` via pydantic settings.
 - `MAX_MARKETS_PER_SOURCE`
 - `SAFE_MODE`
 - `STRICT_MODE`
+- `ALLOW_IMPLAUSIBLE_MATCHES`
 - `PAPER_TRADING_ENABLED`
 - `HTTP_TIMEOUT_SECONDS`
 - `HTTP_MAX_RETRIES`

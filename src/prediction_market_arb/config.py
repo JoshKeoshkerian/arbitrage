@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     max_markets_per_source: int = Field(default=200, alias="MAX_MARKETS_PER_SOURCE", ge=1)
     safe_mode: bool = Field(default=True, alias="SAFE_MODE")
     strict_mode: bool = Field(default=False, alias="STRICT_MODE")
+    allow_implausible_matches: bool = Field(default=False, alias="ALLOW_IMPLAUSIBLE_MATCHES")
     paper_trading_enabled: bool = Field(default=False, alias="PAPER_TRADING_ENABLED")
     http_timeout_seconds: float = Field(default=12.0, alias="HTTP_TIMEOUT_SECONDS", gt=0)
     http_max_retries: int = Field(default=3, alias="HTTP_MAX_RETRIES", ge=0)

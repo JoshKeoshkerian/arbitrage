@@ -6,11 +6,6 @@ PID_FILE="$ROOT_DIR/logs/arb_loop.pid"
 LOG_FILE="$ROOT_DIR/logs/arb_loop.log"
 PYTHON_BIN="$ROOT_DIR/.venv/bin/python"
 
-run_loop_cmd() {
-  cd "$ROOT_DIR"
-  PYTHONPATH=src "$PYTHON_BIN" -m prediction_market_arb.cli run-loop --dedup-window-seconds 900 --diagnostics-limit 5
-}
-
 is_running() {
   if [[ -f "$PID_FILE" ]]; then
     local pid
@@ -33,8 +28,13 @@ start_loop() {
   # Clean stale pid file if present.
   rm -f "$PID_FILE"
 
-  nohup bash -lc "$(declare -f run_loop_cmd); run_loop_cmd" >>"$LOG_FILE" 2>&1 &
-  local pid=$!
+  (
+    cd "$ROOT_DIR"
+    nohup env PYTHONPATH=src "$PYTHON_BIN" -m prediction_market_arb.cli run-loop --dedup-window-seconds 900 --diagnostics-limit 5 >>"$LOG_FILE" 2>&1 &
+    echo $! >"$PID_FILE"
+  )
+  local pid
+  pid="$(cat "$PID_FILE")"
   echo "$pid" >"$PID_FILE"
   echo "Started loop with PID $pid"
   echo "Log file: $LOG_FILE"

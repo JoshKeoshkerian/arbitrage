@@ -158,6 +158,7 @@ class ScannerService:
             threshold=self.settings.match_confidence_threshold,
             strict_mode=self.settings.strict_mode,
             strict_threshold=self.settings.strict_match_confidence_threshold,
+            allow_implausible_matches=self.settings.allow_implausible_matches,
         )
 
         opportunities: list[ArbitrageOpportunity] = []
@@ -245,6 +246,7 @@ class ScannerService:
             threshold=self.settings.match_confidence_threshold,
             strict_mode=self.settings.strict_mode,
             strict_threshold=self.settings.strict_match_confidence_threshold,
+            allow_implausible_matches=self.settings.allow_implausible_matches,
         )
 
         assessments: list[ArbitrageOpportunity] = []
@@ -269,6 +271,7 @@ class ScannerService:
             threshold=min_score,
             strict_mode=False,
             strict_threshold=self.settings.strict_match_confidence_threshold,
+            allow_implausible_matches=self.settings.allow_implausible_matches,
         )
         filtered.sort(key=lambda row: row.explanation.score, reverse=True)
         return filtered[:limit]
