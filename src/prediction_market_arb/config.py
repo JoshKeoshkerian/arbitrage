@@ -1,0 +1,59 @@
+"""Application settings loaded from environment variables."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field, HttpUrl, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from prediction_market_arb.constants import DEFAULT_DB_PATH
+
+
+class Settings(BaseSettings):
+    """Global application settings."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: str = Field(default="development", alias="APP_ENV")
+    log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+    database_url: str = Field(default=DEFAULT_DB_PATH, alias="DATABASE_URL")
+    polling_interval_seconds: int = Field(default=120, alias="POLLING_INTERVAL_SECONDS", ge=5)
+    match_confidence_threshold: float = Field(
+        default=0.85, alias="MATCH_CONFIDENCE_THRESHOLD", ge=0.0, le=1.0
+    )
+    strict_match_confidence_threshold: float = Field(
+        default=0.95, alias="STRICT_MATCH_CONFIDENCE_THRESHOLD", ge=0.0, le=1.0
+    )
+    speculative_confidence_floor: float = Field(
+        default=0.65, alias="SPECULATIVE_CONFIDENCE_FLOOR", ge=0.0, le=1.0
+    )
+    min_net_edge: float = Field(default=0.01, alias="MIN_NET_EDGE", ge=0.0)
+    slippage_bps: int = Field(default=10, alias="SLIPPAGE_BPS", ge=0)
+    default_fee_bps: int = Field(default=20, alias="DEFAULT_FEE_BPS", ge=0)
+    discord_webhook_url: HttpUrl | None = Field(default=None, alias="DISCORD_WEBHOOK_URL")
+    enable_polymarket: bool = Field(default=True, alias="ENABLE_POLYMARKET")
+    enable_kalshi: bool = Field(default=True, alias="ENABLE_KALSHI")
+    max_markets_per_source: int = Field(default=200, alias="MAX_MARKETS_PER_SOURCE", ge=1)
+    safe_mode: bool = Field(default=True, alias="SAFE_MODE")
+    strict_mode: bool = Field(default=False, alias="STRICT_MODE")
+    paper_trading_enabled: bool = Field(default=False, alias="PAPER_TRADING_ENABLED")
+    http_timeout_seconds: float = Field(default=12.0, alias="HTTP_TIMEOUT_SECONDS", gt=0)
+    http_max_retries: int = Field(default=3, alias="HTTP_MAX_RETRIES", ge=0)
+    adapter_mock_mode: bool = Field(default=False, alias="ADAPTER_MOCK_MODE")
+
+    @field_validator("discord_webhook_url", mode="before")
+    @classmethod
+    def blank_webhook_to_none(cls, value: object) -> object:
+        """Treat blank webhook values as unset for local .env convenience."""
+
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached settings instance."""
+
+    return Settings()
