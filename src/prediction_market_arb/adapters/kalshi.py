@@ -25,6 +25,39 @@ from prediction_market_arb.utils.time import utc_now
 logger = logging.getLogger(__name__)
 
 
+def _client_get(
+    client: httpx.Client,
+    url: str,
+    *,
+    params: dict[str, Any],
+    headers: dict[str, str],
+) -> httpx.Response:
+    """Issue GET while tolerating test doubles that don't accept `headers=`."""
+
+    if headers:
+        try:
+            return client.get(url, params=params, headers=headers)
+        except TypeError as exc:
+            if "unexpected keyword argument 'headers'" not in str(exc):
+                raise
+    return client.get(url, params=params)
+
+
+def _rate_limit_backoff_seconds(exc: Exception, attempt: int) -> float | None:
+    """Return backoff delay for HTTP 429s, honoring Retry-After when provided."""
+
+    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429:
+        retry_after = exc.response.headers.get("Retry-After")
+        if retry_after:
+            try:
+                return max(float(retry_after), 0.25)
+            except ValueError:
+                pass
+        # bounded exponential backoff: 0.5, 1.0, 2.0, 4.0...
+        return min(0.5 * (2 ** max(attempt - 1, 0)), 8.0)
+    return None
+
+
 class KalshiAdapter(MarketDataAdapter):
     """Read-only Kalshi API adapter."""
 
@@ -96,7 +129,12 @@ class KalshiAdapter(MarketDataAdapter):
                 events_payload: dict[str, Any] | None = None
                 for attempt in range(1, retries + 1):
                     try:
-                        response = client.get(self.events_endpoint, params=event_params, headers=self._get_auth_headers("/trade-api/v2/events"))
+                        response = _client_get(
+                            client,
+                            self.events_endpoint,
+                            params=event_params,
+                            headers=self._get_auth_headers("/trade-api/v2/events"),
+                        )
                         response.raise_for_status()
                         body = response.json()
                         if not isinstance(body, dict):
@@ -106,6 +144,9 @@ class KalshiAdapter(MarketDataAdapter):
                         break
                     except Exception as exc:  # noqa: BLE001
                         logger.warning("Kalshi events fetch attempt %s failed: %s", attempt, exc)
+                        backoff_seconds = _rate_limit_backoff_seconds(exc, attempt)
+                        if backoff_seconds is not None and attempt < retries:
+                            time.sleep(backoff_seconds)
                         if attempt == retries:
                             return collected
 
@@ -133,7 +174,8 @@ class KalshiAdapter(MarketDataAdapter):
                     market_payload: dict[str, Any] | None = None
                     for attempt in range(1, retries + 1):
                         try:
-                            market_response = client.get(
+                            market_response = _client_get(
+                                client,
                                 self.endpoint,
                                 params={"event_ticker": event_ticker, "limit": per_ticker_limit},
                                 headers=self._get_auth_headers("/trade-api/v2/markets"),
@@ -154,7 +196,8 @@ class KalshiAdapter(MarketDataAdapter):
                                 event_ticker,
                                 exc,
                             )
-                            if "429" in str(exc):
+                            backoff_seconds = _rate_limit_backoff_seconds(exc, attempt)
+                            if backoff_seconds is not None:
                                 consecutive_rate_limits += 1
                                 if consecutive_rate_limits >= max_consecutive_rate_limits:
                                     logger.warning(
@@ -162,6 +205,8 @@ class KalshiAdapter(MarketDataAdapter):
                                         consecutive_rate_limits,
                                     )
                                     return collected
+                                if attempt < retries:
+                                    time.sleep(backoff_seconds)
                             if attempt == retries:
                                 market_payload = None
 
@@ -210,7 +255,12 @@ class KalshiAdapter(MarketDataAdapter):
                 payload: dict[str, Any] | None = None
                 for attempt in range(1, retries + 1):
                     try:
-                        response = client.get(self.endpoint, params=params, headers=self._get_auth_headers("/trade-api/v2/markets"))
+                        response = _client_get(
+                            client,
+                            self.endpoint,
+                            params=params,
+                            headers=self._get_auth_headers("/trade-api/v2/markets"),
+                        )
                         response.raise_for_status()
                         body = response.json()
                         if not isinstance(body, dict):
@@ -220,6 +270,9 @@ class KalshiAdapter(MarketDataAdapter):
                         break
                     except Exception as exc:  # noqa: BLE001
                         logger.warning("Kalshi fetch attempt %s failed: %s", attempt, exc)
+                        backoff_seconds = _rate_limit_backoff_seconds(exc, attempt)
+                        if backoff_seconds is not None and attempt < retries:
+                            time.sleep(backoff_seconds)
                         if attempt == retries:
                             if collected:
                                 logger.warning(

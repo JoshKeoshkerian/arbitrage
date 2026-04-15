@@ -30,5 +30,10 @@ all_opps = sorted(all_opps, key=lambda x: x.breakdown.gross_edge, reverse=True)
 for o in all_opps[:5]:
     yes_m = o.candidate.market_a if o.candidate.market_a.platform == o.buy_yes_on_platform else o.candidate.market_b
     no_m = o.candidate.market_a if o.candidate.market_a.platform == o.buy_no_on_platform else o.candidate.market_b
-    print(f"Gross: {o.breakdown.gross_edge:.4f}, Net: {o.breakdown.net_edge_percentage:.4f}, Size: {o.max_size_estimate:.4f}, YES:{yes_m.platform}:{yes_m.best_yes_ask}/{yes_m.best_yes_ask_size}, NO:{no_m.platform}:{no_m.best_no_ask}/{no_m.best_no_ask_size}")
+    print(
+        f"Gross: {o.breakdown.gross_edge:.4f}, Net: {o.breakdown.net_edge_percentage:.4f}, "
+        f"Size: {o.max_size_estimate:.4f}, "
+        f"YES:{yes_m.platform}:{yes_m.best_yes_ask}/{yes_m.yes_depth}, "
+        f"NO:{no_m.platform}:{no_m.best_no_ask}/{no_m.no_depth}"
+    )
 

@@ -13,6 +13,7 @@ dependencies = [
   "sqlalchemy>=2.0.30",
   "rapidfuzz>=3.9.0",
   "python-dotenv>=1.0.1",
+  "cryptography>=46.0.0",
 ]
 
 [dependency-groups]
