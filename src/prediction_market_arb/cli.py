@@ -169,7 +169,10 @@ def scan(
         settings.match_confidence_threshold = match_threshold
 
     if paper_trade and not settings.paper_trading_enabled and not use_demo_data:
-        raise typer.Exit(code=2)
+        raise typer.BadParameter(
+            "Paper trading is disabled. Set PAPER_TRADING_ENABLED=true in .env "
+            "(or prefix the command with PAPER_TRADING_ENABLED=true) to use --paper-trade."
+        )
 
     session, repo = _session_and_repo(settings)
     try:
@@ -225,7 +228,10 @@ def scan_dual(
         settings.min_net_unit_profit = min_net_unit_profit
 
     if paper_trade and not settings.paper_trading_enabled and not use_demo_data:
-        raise typer.Exit(code=2)
+        raise typer.BadParameter(
+            "Paper trading is disabled. Set PAPER_TRADING_ENABLED=true in .env "
+            "(or prefix the command with PAPER_TRADING_ENABLED=true) to use --paper-trade."
+        )
 
     session, repo = _session_and_repo(settings)
     try:

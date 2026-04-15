@@ -54,7 +54,7 @@ class Settings(BaseSettings):
         default=False, alias="USE_FULL_CROSS_PRODUCT_CANDIDATES"
     )
     max_candidates_per_market: int = Field(default=15, alias="MAX_CANDIDATES_PER_MARKET", ge=1)
-    min_shared_tokens: int = Field(default=1, alias="MIN_SHARED_TOKENS", ge=0)
+    min_shared_tokens: int = Field(default=2, alias="MIN_SHARED_TOKENS", ge=0)
     enable_category_blocking: bool = Field(default=True, alias="ENABLE_CATEGORY_BLOCKING")
     enable_year_blocking: bool = Field(default=True, alias="ENABLE_YEAR_BLOCKING")
     enable_threshold_blocking: bool = Field(default=True, alias="ENABLE_THRESHOLD_BLOCKING")
